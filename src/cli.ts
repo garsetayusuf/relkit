@@ -8,6 +8,7 @@ import { renderNotes } from './notes.ts';
 import { isGitRepo, latestTag, readCommits } from './git.ts';
 import { currentVersion } from './detect.ts';
 import { loadConfig, saveConfig } from './config.ts';
+import { createReleaseAgent } from './agent.ts';
 import { publishFile, publishGithub, repoFromRemote } from './publish.ts';
 
 const { values: f, positionals } = parseArgs({
@@ -57,7 +58,28 @@ async function main() {
     for (const [k, s] of Object.entries(sources)) console.log(`     ${k} from ${s}`);
     process.exitCode = rows.every((r) => r[1]) ? 0 : 1; return;
   }
-  if (cmd === 'ask') throw new Error('relkit ask needs the openloops agent, which is not wired up yet.');
+  if (cmd === 'ask') {
+    const question = positionals.slice(1).join(' ');
+    if (!question) throw new Error('Usage: relkit ask "<question>"');
+    if (!isGitRepo(cwd)) throw new Error('Not a git repository. cd into the project.');
+    const { config } = loadConfig(cwd, { ...(f.model && { RELKIT_MODEL: f.model }) });
+    if (!config.RELKIT_API_KEY) throw new Error('RELKIT_API_KEY is not set. Run relkit init.');
+    if (!config.RELKIT_DB_URI) throw new Error('RELKIT_DB_URI is not set. Run relkit init.');
+    const cur = currentVersion(cwd, f.current, config.RELKIT_VERSION_FILE);
+    const agent = createReleaseAgent({
+      config,
+      getCommits: (from, to) => readCommits(cwd, from || latestTag(cwd), to || 'HEAD'),
+      publish: (notes) => publishFile(config.RELKIT_OUTPUT, notes),
+    });
+    const context = `Project version: ${cur?.version ?? 'unknown'}. Latest tag: ${latestTag(cwd) ?? 'none'}. `;
+    let r = await agent.ask(context + question);
+    while (r.status === 'awaiting_user_confirmation' || r.status === 'awaiting_user_input') {
+      console.log(r.text);
+      r = await agent.ask(await ask('> '));
+    }
+    console.log(r.text);
+    process.exit(0);
+  }
   if (cmd !== 'draft' && cmd !== 'publish') throw new Error(`Unknown command: ${cmd}`);
 
   const d = draft();

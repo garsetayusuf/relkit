@@ -4,7 +4,7 @@
   "description": "Drafts release notes and picks the next version from git commits",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "test": "node --test --experimental-strip-types test/*.test.ts",
@@ -13,5 +13,13 @@
   "license": "MIT",
   "bin": {
     "relkit": "./src/cli.ts"
+  },
+  "dependencies": {
+    "nanosaas": "^0.15.0",
+    "openloops": "^0.27.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
   }
 }
