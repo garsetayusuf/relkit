@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { readCommits, latestTag, isGitRepo, currentVersion, detectVersionFiles } from '../src/index.ts';
+
+const sh = (cwd: string, ...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd });
+
+function repo() {
+  const d = mkdtempSync(join(tmpdir(), 'relkit-'));
+  sh(d, 'init', '-q');
+  return d;
+}
+
+test('reads commits since last tag', () => {
+  const d = repo();
+  sh(d, 'commit', '--allow-empty', '-m', 'feat: old');
+  sh(d, 'tag', 'v1.3.2');
+  sh(d, 'commit', '--allow-empty', '-m', 'fix: new', '-m', 'BREAKING CHANGE: x');
+  assert.ok(isGitRepo(d));
+  assert.equal(latestTag(d), 'v1.3.2');
+  const c = readCommits(d, 'v1.3.2');
+  assert.equal(c.length, 1);
+  assert.equal(c[0].subject, 'fix: new');
+  assert.match(c[0].body, /BREAKING CHANGE/);
+  assert.deepEqual(currentVersion(d), { version: '1.3.2', source: 'tag v1.3.2' });
+});
+
+test('falls back to version file, flag wins', () => {
+  const d = repo();
+  writeFileSync(join(d, 'Cargo.toml'), '[package]\nname="a"\nversion = "0.4.1"\n');
+  assert.deepEqual(detectVersionFiles(d), [{ version: '0.4.1', source: 'Cargo.toml' }]);
+  assert.equal(currentVersion(d)?.version, '0.4.1');
+  assert.equal(currentVersion(d, '0.0.0')?.version, '0.0.0');
+});
