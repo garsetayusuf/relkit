@@ -1,0 +1,80 @@
+#!/usr/bin/env node
+import { parseArgs } from 'node:util';
+import { createInterface } from 'node:readline/promises';
+import { execFileSync } from 'node:child_process';
+import { parseCommit, classifyCommits } from './commits.ts';
+import { suggestBump } from './version.ts';
+import { renderNotes } from './notes.ts';
+import { isGitRepo, latestTag, readCommits } from './git.ts';
+import { currentVersion } from './detect.ts';
+import { loadConfig, saveConfig } from './config.ts';
+import { publishFile, publishGithub, repoFromRemote } from './publish.ts';
+
+const { values: f, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    from: { type: 'string' }, to: { type: 'string', default: 'HEAD' }, current: { type: 'string' },
+    out: { type: 'string' }, github: { type: 'boolean' }, json: { type: 'boolean' },
+    'dry-run': { type: 'boolean' }, yes: { type: 'boolean' }, model: { type: 'string' },
+  },
+});
+const cwd = process.cwd();
+const cmd = positionals[0] ?? 'draft';
+const log = (s: string) => (f.json ? undefined : console.log(s));
+const ask = async (q: string) => { const rl = createInterface({ input: process.stdin, output: process.stdout }); const a = await rl.question(q); rl.close(); return a.trim(); };
+const confirm = async (q: string) => f.yes || /^y(es)?$/i.test(await ask(`${q} [y/N] `));
+
+function draft() {
+  if (!isGitRepo(cwd)) throw new Error('Not a git repository. cd into the project.');
+  const { config } = loadConfig(cwd, { ...(f.out && { RELKIT_OUTPUT: f.out }), ...(f.model && { RELKIT_MODEL: f.model }) });
+  const cur = currentVersion(cwd, f.current, config.RELKIT_VERSION_FILE);
+  if (!cur) throw new Error('No tags found. Add --current 0.0.0, or create a first tag.');
+  const from = f.from ?? latestTag(cwd);
+  const raw = readCommits(cwd, from, f.to);
+  if (!raw.length) throw new Error(`No commits since ${from ?? 'the start'}. Commit something, or check --from.`);
+  const groups = classifyCommits(raw.map((c) => parseCommit(c.subject, c.body)));
+  const bump = suggestBump(cur.version, groups);
+  const notes = renderNotes({ version: bump.to, groups });
+  return { config, bump, notes, out: config.RELKIT_OUTPUT };
+}
+
+async function main() {
+  if (cmd === 'init') {
+    const v: Record<string, string> = {};
+    for (const [k, q] of [['RELKIT_API_KEY', 'AI API key'], ['RELKIT_PROVIDER', 'Provider (anthropic/openai/google)'], ['RELKIT_DB_URI', 'MongoDB URI'], ['RELKIT_GITHUB_TOKEN', 'GitHub token (optional)']]) {
+      const a = await ask(`${q}: `); if (a) v[k] = a;
+    }
+    console.log(`Saved to ${saveConfig(v)}`); return;
+  }
+  if (cmd === 'doctor') {
+    const { config, sources } = loadConfig(cwd);
+    const rows: [string, boolean, string][] = [
+      ['git repository', isGitRepo(cwd), 'cd into a project'],
+      ['RELKIT_API_KEY', !!config.RELKIT_API_KEY, 'run relkit init'],
+      ['RELKIT_DB_URI', !!config.RELKIT_DB_URI, 'set a MongoDB connection string'],
+    ];
+    for (const [n, ok, fix] of rows) console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${ok ? '' : ` -> ${fix}`}`);
+    for (const [k, s] of Object.entries(sources)) console.log(`     ${k} from ${s}`);
+    process.exitCode = rows.every((r) => r[1]) ? 0 : 1; return;
+  }
+  if (cmd === 'ask') throw new Error('relkit ask needs the openloops agent, which is not wired up yet.');
+  if (cmd !== 'draft' && cmd !== 'publish') throw new Error(`Unknown command: ${cmd}`);
+
+  const d = draft();
+  if (f.json) console.log(JSON.stringify({ from: d.bump.from, to: d.bump.to, reason: d.bump.reason, notes: d.notes }));
+  else log(`${d.bump.from} -> ${d.bump.to} (${d.bump.reason})\n\n${d.notes}`);
+  if (f['dry-run']) return;
+
+  if (cmd === 'draft') {
+    if (await confirm(`Save to ${d.out}?`)) log(`Saved ${publishFile(d.out, d.notes)}`);
+    return;
+  }
+  if (!(await confirm(f.github ? 'Publish as a GitHub release?' : `Write ${d.out}?`))) { log('Cancelled.'); return; }
+  if (f.github) {
+    if (!d.config.RELKIT_GITHUB_TOKEN) throw new Error('GitHub token missing. Set RELKIT_GITHUB_TOKEN.');
+    const repo = repoFromRemote(execFileSync('git', ['remote', 'get-url', 'origin'], { cwd, encoding: 'utf8' }));
+    if (!repo) throw new Error('origin is not a GitHub remote.');
+    log(`Released: ${await publishGithub({ token: d.config.RELKIT_GITHUB_TOKEN, repo, tag: `v${d.bump.to}`, notes: d.notes })}`);
+  } else log(`Wrote ${publishFile(d.out, d.notes)}`);
+}
+main().catch((e) => { console.error(e.message); process.exit(1); });

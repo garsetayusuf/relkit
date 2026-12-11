@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { parseDotenv, repoFromRemote } from '../src/index.ts';
+
+const cli = resolve('src/cli.ts');
+const git = (c: string, ...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: c });
+
+test('dry-run json reports next version', () => {
+  const d = mkdtempSync(join(tmpdir(), 'relkit-cli-')); git(d, 'init', '-q');
+  git(d, 'commit', '--allow-empty', '-m', 'chore: init'); git(d, 'tag', 'v1.3.2');
+  git(d, 'commit', '--allow-empty', '-m', 'feat(auth): add OAuth login');
+  const out = JSON.parse(execFileSync('node', ['--experimental-strip-types', cli, 'draft', '--dry-run', '--json'], { cwd: d, encoding: 'utf8' }));
+  assert.equal(out.to, '1.4.0'); assert.match(out.notes, /add OAuth login/);
+});
+test('dotenv and remote parsing', () => {
+  assert.deepEqual(parseDotenv('RELKIT_API_KEY="abc"\n# x\nA=1'), { RELKIT_API_KEY: 'abc', A: '1' });
+  assert.equal(repoFromRemote('https://github.com/garsetayusuf/relkit.git'), 'garsetayusuf/relkit');
+  assert.equal(repoFromRemote('git@github.com:a/b.git'), 'a/b');
+});
