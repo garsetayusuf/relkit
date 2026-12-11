@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { latestTag } from './git.ts';
 
@@ -44,4 +44,12 @@ export function currentVersion(cwd: string, flag?: string, versionFile?: string)
   const files = detectVersionFiles(cwd);
   const pick = versionFile ? files.find((f) => f.source === versionFile) : files[0];
   return pick ?? null;
+}
+
+/** Remembered answer to "which file holds the real version?". */
+export function readRc(cwd: string): { versionFile?: string } {
+  try { return JSON.parse(readFileSync(join(cwd, '.relkitrc'), 'utf8')); } catch { return {}; }
+}
+export function writeRc(cwd: string, rc: { versionFile?: string }) {
+  writeFileSync(join(cwd, '.relkitrc'), JSON.stringify(rc, null, 2) + '\n');
 }

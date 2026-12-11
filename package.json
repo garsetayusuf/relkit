@@ -8,11 +8,13 @@
   },
   "scripts": {
     "test": "node --test --experimental-strip-types test/*.test.ts",
-    "relkit": "node --experimental-strip-types src/cli.ts"
+    "relkit": "node dist/cli.js",
+    "build": "tsc -p tsconfig.build.json",
+    "prepublishOnly": "npm run build && npm test"
   },
   "license": "MIT",
   "bin": {
-    "relkit": "./src/cli.ts"
+    "relkit": "./dist/cli.js"
   },
   "dependencies": {
     "nanosaas": "^0.15.0",
@@ -21,5 +23,10 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "typescript": "^7.0.2"
-  }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ]
 }

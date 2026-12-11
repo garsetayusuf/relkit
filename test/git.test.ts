@@ -35,3 +35,11 @@ test('falls back to version file, flag wins', () => {
   assert.equal(currentVersion(d)?.version, '0.4.1');
   assert.equal(currentVersion(d, '0.0.0')?.version, '0.0.0');
 });
+
+test('versionFile choice selects among several files', () => {
+  const d = repo();
+  writeFileSync(join(d, 'package.json'), '{"version":"2.0.0"}');
+  writeFileSync(join(d, 'composer.json'), '{"version":"1.5.0"}');
+  assert.equal(currentVersion(d)?.version, '2.0.0');
+  assert.equal(currentVersion(d, undefined, 'composer.json')?.version, '1.5.0');
+});

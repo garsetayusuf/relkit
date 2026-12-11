@@ -6,7 +6,7 @@ import { parseCommit, classifyCommits } from './commits.ts';
 import { suggestBump } from './version.ts';
 import { renderNotes } from './notes.ts';
 import { isGitRepo, latestTag, readCommits } from './git.ts';
-import { currentVersion } from './detect.ts';
+import { currentVersion, detectVersionFiles, readRc, writeRc } from './detect.ts';
 import { loadConfig, saveConfig } from './config.ts';
 import { createReleaseAgent } from './agent.ts';
 import { publishFile, publishGithub, repoFromRemote } from './publish.ts';
@@ -16,7 +16,7 @@ const { values: f, positionals } = parseArgs({
   options: {
     from: { type: 'string' }, to: { type: 'string', default: 'HEAD' }, current: { type: 'string' },
     out: { type: 'string' }, github: { type: 'boolean' }, json: { type: 'boolean' },
-    'dry-run': { type: 'boolean' }, yes: { type: 'boolean' }, model: { type: 'string' },
+    'dry-run': { type: 'boolean' }, ai: { type: 'boolean' }, yes: { type: 'boolean' }, model: { type: 'string' },
   },
 });
 const cwd = process.cwd();
@@ -25,17 +25,36 @@ const log = (s: string) => (f.json ? undefined : console.log(s));
 const ask = async (q: string) => { const rl = createInterface({ input: process.stdin, output: process.stdout }); const a = await rl.question(q); rl.close(); return a.trim(); };
 const confirm = async (q: string) => f.yes || /^y(es)?$/i.test(await ask(`${q} [y/N] `));
 
-function draft() {
+async function pickVersionFile(configured?: string): Promise<string | undefined> {
+  const remembered = configured ?? readRc(cwd).versionFile;
+  if (remembered || f.current || latestTag(cwd)) return remembered;
+  const files = detectVersionFiles(cwd);
+  if (files.length < 2 || !process.stdin.isTTY) return undefined;
+  files.forEach((x, i) => console.log(`${i + 1}. ${x.source} (${x.version})`));
+  const n = Number(await ask('Which file holds the real version? ')) - 1;
+  const chosen = files[n]?.source;
+  if (chosen) writeRc(cwd, { versionFile: chosen });
+  return chosen;
+}
+
+async function draft() {
   if (!isGitRepo(cwd)) throw new Error('Not a git repository. cd into the project.');
   const { config } = loadConfig(cwd, { ...(f.out && { RELKIT_OUTPUT: f.out }), ...(f.model && { RELKIT_MODEL: f.model }) });
-  const cur = currentVersion(cwd, f.current, config.RELKIT_VERSION_FILE);
+  const cur = currentVersion(cwd, f.current, await pickVersionFile(config.RELKIT_VERSION_FILE));
   if (!cur) throw new Error('No tags found. Add --current 0.0.0, or create a first tag.');
   const from = f.from ?? latestTag(cwd);
   const raw = readCommits(cwd, from, f.to);
   if (!raw.length) throw new Error(`No commits since ${from ?? 'the start'}. Commit something, or check --from.`);
   const groups = classifyCommits(raw.map((c) => parseCommit(c.subject, c.body)));
   const bump = suggestBump(cur.version, groups);
-  const notes = renderNotes({ version: bump.to, groups });
+  let highlights: string | undefined;
+  if (f.ai) {
+    if (!config.RELKIT_API_KEY || !config.RELKIT_DB_URI) throw new Error('--ai needs RELKIT_API_KEY and RELKIT_DB_URI. Run relkit init.');
+    const agent = createReleaseAgent({ config, getCommits: () => raw, publish: () => '' });
+    const list = raw.map((c) => `- ${c.subject}`).join('\n');
+    highlights = (await agent.ask(`Write a 2-3 sentence highlights paragraph for release ${bump.to} from these commits. Reply with only the paragraph, no tools.\n${list}`)).text.trim();
+  }
+  const notes = renderNotes({ version: bump.to, groups, highlights });
   return { config, bump, notes, out: config.RELKIT_OUTPUT };
 }
 
@@ -82,7 +101,7 @@ async function main() {
   }
   if (cmd !== 'draft' && cmd !== 'publish') throw new Error(`Unknown command: ${cmd}`);
 
-  const d = draft();
+  const d = await draft();
   if (f.json) console.log(JSON.stringify({ from: d.bump.from, to: d.bump.to, reason: d.bump.reason, notes: d.notes }));
   else log(`${d.bump.from} -> ${d.bump.to} (${d.bump.reason})\n\n${d.notes}`);
   if (f['dry-run']) return;
@@ -99,4 +118,4 @@ async function main() {
     log(`Released: ${await publishGithub({ token: d.config.RELKIT_GITHUB_TOKEN, repo, tag: `v${d.bump.to}`, notes: d.notes })}`);
   } else log(`Wrote ${publishFile(d.out, d.notes)}`);
 }
-main().catch((e) => { console.error(e.message); process.exit(1); });
+main().then(() => { if (f.ai) process.exit(process.exitCode ?? 0); }).catch((e) => { console.error(e.message); process.exit(1); });
