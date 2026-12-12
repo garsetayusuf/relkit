@@ -44,3 +44,52 @@ export function saveConfig(values: Record<string, string>): string {
   writeFileSync(p, JSON.stringify({ ...prev, ...values }, null, 2), { mode: 0o600 });
   return p;
 }
+
+export interface SettingMeta {
+  key: keyof Config;
+  label: string;
+  hint: string;
+  secret?: boolean;
+  options?: string[];
+}
+
+/** What `relkit config` can edit, in screen order. */
+export const SETTINGS: SettingMeta[] = [
+  { key: 'RELKIT_PROVIDER', label: 'AI provider', hint: 'Which company runs the model for --ai and ask', options: ['anthropic', 'openai', 'google'] },
+  { key: 'RELKIT_API_KEY', label: 'AI API key', hint: 'Key for the provider above', secret: true },
+  { key: 'RELKIT_MODEL', label: 'Model', hint: 'Required for openai and google; anthropic has a default' },
+  { key: 'RELKIT_DB_URI', label: 'MongoDB URI', hint: 'mongodb://localhost:27017 or an Atlas mongodb+srv:// string', secret: true },
+  { key: 'RELKIT_DB_NAME', label: 'Database name', hint: 'Where openloops stores chats (default: relkit)' },
+  { key: 'RELKIT_GITHUB_TOKEN', label: 'GitHub token', hint: 'Only needed for publish --github', secret: true },
+  { key: 'RELKIT_OUTPUT', label: 'Notes file', hint: 'Where notes are saved (default: RELEASE_NOTES.md)' },
+  { key: 'RELKIT_VERSION_FILE', label: 'Version file', hint: 'Force one file, such as composer.json (default: auto-detect)' },
+];
+
+/** `provider`, `RELKIT_PROVIDER` and `relkit_provider` all name the same setting. */
+export function resolveSettingKey(name: string): SettingMeta | undefined {
+  const k = name.trim().toUpperCase();
+  const full = k.startsWith('RELKIT_') ? k : `RELKIT_${k}`;
+  return SETTINGS.find((s) => s.key === full);
+}
+
+export function readConfigFile(): Record<string, string> {
+  try { return JSON.parse(readFileSync(configPath(), 'utf8')); } catch { return {}; }
+}
+
+export function unsetConfig(keys: string[]): string {
+  const p = configPath(); const prev = readConfigFile();
+  for (const k of keys) delete prev[k];
+  mkdirSync(dirname(p), { recursive: true });
+  writeFileSync(p, JSON.stringify(prev, null, 2), { mode: 0o600 });
+  return p;
+}
+
+/** Show enough of a secret to recognise it, never all of it. URI passwords are hidden. */
+export function maskValue(value: string | undefined, secret?: boolean): string {
+  if (!value) return '';
+  if (!secret) return value;
+  const uri = /^([a-z+]+:\/\/)([^:/@]+):([^@]+)@(.*)$/i.exec(value);
+  if (uri) return `${uri[1]}${uri[2]}:••••@${uri[4]}`;
+  if (/^[a-z+]+:\/\//i.test(value)) return value;
+  return value.length > 8 ? `••••${value.slice(-4)}` : '••••';
+}

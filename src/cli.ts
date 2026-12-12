@@ -8,7 +8,8 @@ import { suggestBump } from './version.ts';
 import { renderNotes } from './notes.ts';
 import { isGitRepo, latestTag, readCommits, lastVersionCommit, fetchTags } from './git.ts';
 import { currentVersion, detectVersionFiles, readRc, writeRc } from './detect.ts';
-import { loadConfig, saveConfig } from './config.ts';
+import { loadConfig, saveConfig, unsetConfig, configPath, resolveSettingKey, maskValue, SETTINGS } from './config.ts';
+import { runConfigTui, buildRows } from './tui.ts';
 import { createReleaseAgent } from './agent.ts';
 import { publishFile, publishGithub, repoFromRemote } from './publish.ts';
 
@@ -21,6 +22,7 @@ Commands:
   publish          Draft, then publish after you confirm (file, or GitHub release with --github)
   ask "<question>" Ask the agent about this release (needs an AI key and MongoDB)
   init             Save your AI key, provider, MongoDB URI and GitHub token
+  config           Edit settings in a full-screen terminal (or: config list|get|set|unset|path)
   doctor           Check git, the version source and which settings are used
   help             Show this help
 
@@ -112,6 +114,35 @@ async function main() {
     }
     rl.close();
     console.log(`\nSaved to ${saveConfig(v)}`); return;
+  }
+  if (cmd === 'config') {
+    const [, sub, name, value] = positionals;
+    const setting = name ? resolveSettingKey(name) : undefined;
+    const need = () => { if (!setting) throw new Error(`Unknown setting${name ? ` "${name}"` : ''}. Known: ${SETTINGS.map((x) => x.key.replace('RELKIT_', '').toLowerCase()).join(', ')}.`); return setting; };
+    if (!sub) {
+      if (!process.stdin.isTTY || !process.stdout.isTTY) { console.log('relkit config needs a terminal. Use: relkit config list | get | set | unset | path'); process.exitCode = 1; return; }
+      await runConfigTui(cwd); return;
+    }
+    if (sub === 'path') { console.log(configPath()); return; }
+    if (sub === 'list') {
+      const rows = buildRows(cwd);
+      if (f.json) { console.log(JSON.stringify(Object.fromEntries(rows.map((r) => [r.key, { value: maskValue(r.value, r.secret) || null, source: r.source }])))); return; }
+      for (const r of rows) console.log(`${r.key.padEnd(22)} ${(maskValue(r.value, r.secret) || '(not set)').padEnd(34)} [${r.source}]`);
+      return;
+    }
+    if (sub === 'get') {
+      const v = (loadConfig(cwd).config as unknown as Record<string, string | undefined>)[need().key];
+      if (!v) { process.exitCode = 1; return; }
+      console.log(v); return;
+    }
+    if (sub === 'set') {
+      const st = need();
+      if (!value) throw new Error(`Usage: relkit config set ${name} <value>`);
+      if (st.options && !st.options.includes(value)) throw new Error(`${name} must be one of: ${st.options.join(', ')}.`);
+      saveConfig({ [st.key]: value }); console.log(`Saved ${st.key} to ${configPath()}`); return;
+    }
+    if (sub === 'unset') { const st = need(); unsetConfig([st.key]); console.log(`Removed ${st.key} from ${configPath()}`); return; }
+    throw new Error(`Unknown config command: ${sub}. Use list, get, set, unset or path.`);
   }
   if (cmd === 'doctor') {
     const { config, sources } = loadConfig(cwd);

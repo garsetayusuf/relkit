@@ -91,7 +91,9 @@ relkit is a thin layer around an [openloops](https://github.com/jbarcosdev/openl
 | `relkit` / `relkit draft` | Show the next version and notes. Saves only if you answer `y`. |
 | `relkit publish` | Draft, then publish after you confirm: to a file, or a GitHub release with `--github`. |
 | `relkit ask "<question>"` | Ask the agent about this release, for example *"why is this a minor bump?"*. |
-| `relkit init` | Save your AI key, provider, MongoDB URI and GitHub token. |
+| `relkit config` | Edit your settings in a full-screen terminal: arrows to move, Enter to edit, `d` to remove. |
+| `relkit config list\|get\|set\|unset\|path` | The same settings from scripts, for example `relkit config set provider openai`. |
+| `relkit init` | Answer four questions in a row and save them (use `relkit config` to change one later). |
 | `relkit doctor` | Check git, where the version comes from, and which settings are used. |
 | `relkit --help` / `--version` | Help and version. |
 
@@ -195,6 +197,30 @@ With no tag, the notes start at the commit that set the current version, so a pr
 ## ⚙️ Settings
 
 Plain `draft` and `publish` need **no settings at all**. You only need them for `--ai`, `ask` and `--github`.
+
+The easiest way to set them is the interactive screen:
+
+```bash
+relkit config
+```
+
+```text
+relkit config   ~/.config/relkit/config.json
+
+› AI provider    openai  [config file]
+  AI API key     ••••9876  [config file]
+  Model          gpt-5-mini  [config file]
+  MongoDB URI    (not set)
+  Database name  relkit  [default]
+  GitHub token   (not set)
+  Notes file     RELEASE_NOTES.md  [default]
+  Version file   (not set)
+
+Which company runs the model for --ai and ask
+↑/↓ move   Enter edit   d remove from config file   q / Esc quit
+```
+
+Each row shows where its value comes from, and warns when a shell variable or `.env` overrides the config file. Secrets are masked on screen and in `config list`, and the file is saved readable by you only.
 
 | Variable | Needed for | Default |
 | --- | --- | --- |
