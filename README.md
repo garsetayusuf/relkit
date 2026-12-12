@@ -303,6 +303,8 @@ npm test        # 16 tests, no network or keys needed
 npm run build
 ```
 
+Every npm release is published from GitHub Actions with [provenance](https://docs.npmjs.com/generating-provenance-statements), so the package page shows which commit and workflow built it. You can check an install yourself with `npm audit signatures`.
+
 Releases are made with relkit itself (`relkit publish --github`), and a GitHub Actions workflow publishes the package to GitHub Packages when a release is published.
 
 ## 📄 License
