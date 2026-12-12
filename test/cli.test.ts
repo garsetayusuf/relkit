@@ -41,3 +41,14 @@ test('help, version and unknown flags are handled without a stack trace', () => 
   assert.match(bad.out, /Run relkit --help/);
   assert.doesNotMatch(bad.out, /ERR_PARSE_ARGS|at /);
 });
+
+test('doctor refreshes tags so it does not report a stale version', () => {
+  const remote = mkdtempSync(join(tmpdir(), 'relkit-doc-r-'));
+  git(remote, 'init', '-q'); git(remote, 'commit', '--allow-empty', '-m', 'feat: a'); git(remote, 'tag', 'v1.0.0');
+  git(remote, 'commit', '--allow-empty', '-m', 'feat: b'); git(remote, 'tag', 'v2.0.0');
+  const local = mkdtempSync(join(tmpdir(), 'relkit-doc-l-'));
+  execFileSync('git', ['clone', '-q', '--no-tags', remote, local]);
+  execFileSync('git', ['fetch', '-q', 'origin', 'tag', 'v1.0.0'], { cwd: local });
+  const out = execFileSync('node', ['--experimental-strip-types', cli, 'doctor'], { cwd: local, encoding: 'utf8' });
+  assert.match(out, /current version: 2\.0\.0 \(tag v2\.0\.0\)/);
+});

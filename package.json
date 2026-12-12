@@ -1,6 +1,6 @@
 {
   "name": "@garsetayusuf/relkit",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Drafts release notes and picks the next version from git commits",
   "type": "module",
   "engines": {

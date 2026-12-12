@@ -148,6 +148,7 @@ async function main() {
     const { config, sources } = loadConfig(cwd);
     const repo = isGitRepo(cwd);
     console.log(`${repo ? 'ok  ' : 'FAIL'} git repository${repo ? '' : ' -> cd into a project'}`);
+    if (repo) fetchTags(cwd);
     const cur = repo ? currentVersion(cwd, undefined, config.RELKIT_VERSION_FILE) : null;
     if (repo) console.log(`${cur ? 'ok  ' : 'warn'} current version${cur ? `: ${cur.version} (${cur.source})` : ' not found -> use --current 0.0.0 or add a tag'}`);
     const optional: [string, boolean][] = [['RELKIT_API_KEY', !!config.RELKIT_API_KEY], ['RELKIT_DB_URI', !!config.RELKIT_DB_URI], ['RELKIT_GITHUB_TOKEN', !!config.RELKIT_GITHUB_TOKEN]];
