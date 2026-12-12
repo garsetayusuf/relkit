@@ -69,14 +69,15 @@ async function main() {
   }
   if (cmd === 'doctor') {
     const { config, sources } = loadConfig(cwd);
-    const rows: [string, boolean, string][] = [
-      ['git repository', isGitRepo(cwd), 'cd into a project'],
-      ['RELKIT_API_KEY', !!config.RELKIT_API_KEY, 'run relkit init'],
-      ['RELKIT_DB_URI', !!config.RELKIT_DB_URI, 'set a MongoDB connection string'],
-    ];
-    for (const [n, ok, fix] of rows) console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${ok ? '' : ` -> ${fix}`}`);
-    for (const [k, s] of Object.entries(sources)) console.log(`     ${k} from ${s}`);
-    process.exitCode = rows.every((r) => r[1]) ? 0 : 1; return;
+    const repo = isGitRepo(cwd);
+    console.log(`${repo ? 'ok  ' : 'FAIL'} git repository${repo ? '' : ' -> cd into a project'}`);
+    const cur = repo ? currentVersion(cwd, undefined, config.RELKIT_VERSION_FILE) : null;
+    if (repo) console.log(`${cur ? 'ok  ' : 'warn'} current version${cur ? `: ${cur.version} (${cur.source})` : ' not found -> use --current 0.0.0 or add a tag'}`);
+    const optional: [string, boolean][] = [['RELKIT_API_KEY', !!config.RELKIT_API_KEY], ['RELKIT_DB_URI', !!config.RELKIT_DB_URI], ['RELKIT_GITHUB_TOKEN', !!config.RELKIT_GITHUB_TOKEN]];
+    const need = { RELKIT_API_KEY: '--ai and ask', RELKIT_DB_URI: '--ai and ask', RELKIT_GITHUB_TOKEN: '--github' } as Record<string, string>;
+    for (const [n, ok] of optional) console.log(`${ok ? 'ok  ' : 'info'} ${n}${ok ? '' : ` not set (only needed for ${need[n]})`}`);
+    for (const [k, src] of Object.entries(sources)) console.log(`     ${k} from ${src}`);
+    process.exitCode = repo ? 0 : 1; return;
   }
   if (cmd === 'ask') {
     const question = positionals.slice(1).join(' ');

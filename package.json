@@ -1,6 +1,6 @@
 {
-  "name": "relkit",
-  "version": "0.0.0",
+  "name": "@garsetayusuf/relkit",
+  "version": "0.1.0",
   "description": "Drafts release notes and picks the next version from git commits",
   "type": "module",
   "engines": {
@@ -27,6 +27,27 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
-  ]
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/garsetayusuf/relkit.git"
+  },
+  "homepage": "https://github.com/garsetayusuf/relkit#readme",
+  "bugs": {
+    "url": "https://github.com/garsetayusuf/relkit/issues"
+  },
+  "keywords": [
+    "release-notes",
+    "changelog",
+    "semver",
+    "conventional-commits",
+    "git",
+    "cli"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
 }

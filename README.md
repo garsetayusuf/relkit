@@ -11,7 +11,7 @@ Node.js 22+ and git. For `--ai` and `ask` you also need an AI key and a MongoDB 
 ## Usage
 
 ```bash
-npm install -g relkit
+npm install -g @garsetayusuf/relkit
 relkit init      # saves key, provider, MongoDB URI
 relkit doctor    # checks setup
 relkit           # same as relkit draft
