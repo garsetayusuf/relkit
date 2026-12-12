@@ -14,7 +14,7 @@
   },
   "license": "MIT",
   "bin": {
-    "relkit": "./dist/cli.js"
+    "relkit": "dist/cli.js"
   },
   "dependencies": {
     "nanosaas": "^0.15.0",
