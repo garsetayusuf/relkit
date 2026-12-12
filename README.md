@@ -18,6 +18,8 @@ relkit           # same as relkit draft
 relkit publish --github
 ```
 
+Run `relkit --help` for every command and flag, `relkit --version` for the version.
+
 Flags: `--from`, `--to`, `--current`, `--out`, `--github`, `--json`, `--dry-run`, `--yes`, `--ai`, `--model`.
 
 First release with no tags: `relkit --current 0.0.0`.

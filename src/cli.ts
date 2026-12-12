@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
+import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { execFileSync } from 'node:child_process';
 import { parseCommit, classifyCommits } from './commits.ts';
@@ -11,14 +12,53 @@ import { loadConfig, saveConfig } from './config.ts';
 import { createReleaseAgent } from './agent.ts';
 import { publishFile, publishGithub, repoFromRemote } from './publish.ts';
 
-const { values: f, positionals } = parseArgs({
-  allowPositionals: true,
-  options: {
-    from: { type: 'string' }, to: { type: 'string', default: 'HEAD' }, current: { type: 'string' },
-    out: { type: 'string' }, github: { type: 'boolean' }, json: { type: 'boolean' },
-    'dry-run': { type: 'boolean' }, ai: { type: 'boolean' }, yes: { type: 'boolean' }, model: { type: 'string' },
-  },
-});
+const HELP = `relkit - draft release notes and pick the next version from git commits
+
+Usage: relkit [command] [flags]
+
+Commands:
+  draft            Show the next version and notes; save only if you answer y (default)
+  publish          Draft, then publish after you confirm (file, or GitHub release with --github)
+  ask "<question>" Ask the agent about this release (needs an AI key and MongoDB)
+  init             Save your AI key, provider, MongoDB URI and GitHub token
+  doctor           Check git, the version source and which settings are used
+  help             Show this help
+
+Flags:
+  --from <ref>       First commit boundary (default: latest tag)
+  --to <ref>         Last commit to include (default: HEAD)
+  --current <ver>    Version you are releasing from (default: tag, else version file)
+  --out <file>       Where notes are saved (default: RELEASE_NOTES.md)
+  --github           Publish as a GitHub release (needs RELKIT_GITHUB_TOKEN)
+  --ai               Add an AI-written Highlights paragraph (needs key and MongoDB)
+  --json             Print the result as JSON
+  --dry-run          Never save or publish anything
+  --yes              Skip confirmations (for CI)
+  --model <name>     Use another model for this run
+  -h, --help         Show this help
+  -v, --version      Show the version
+`;
+let parsed;
+try {
+  parsed = parseArgs({
+    allowPositionals: true,
+    options: {
+      from: { type: 'string' }, to: { type: 'string', default: 'HEAD' }, current: { type: 'string' },
+      out: { type: 'string' }, github: { type: 'boolean' }, json: { type: 'boolean' },
+      'dry-run': { type: 'boolean' }, ai: { type: 'boolean' }, yes: { type: 'boolean' }, model: { type: 'string' },
+      help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
+    },
+  });
+} catch (e) {
+  console.error(`${(e as Error).message.split('.')[0]}. Run relkit --help.`);
+  process.exit(1);
+}
+const { values: f, positionals } = parsed;
+if (f.version) {
+  console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
+  process.exit(0);
+}
+if (f.help || positionals[0] === 'help') { console.log(HELP); process.exit(0); }
 const cwd = process.cwd();
 const cmd = positionals[0] ?? 'draft';
 const log = (s: string) => (f.json ? undefined : console.log(s));

@@ -31,3 +31,13 @@ test('init reads every piped answer and saves them', () => {
   const saved = JSON.parse(readFileSync(join(cfg, 'relkit', 'config.json'), 'utf8'));
   assert.deepEqual(saved, { RELKIT_API_KEY: 'key-1', RELKIT_PROVIDER: 'openai', RELKIT_DB_URI: 'mongodb://x' });
 });
+
+test('help, version and unknown flags are handled without a stack trace', () => {
+  const run = (...a: string[]) => { try { return { out: execFileSync('node', ['--experimental-strip-types', cli, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }), code: 0 }; } catch (e: any) { return { out: String(e.stderr), code: e.status }; } };
+  for (const a of [['--help'], ['-h'], ['help']]) assert.match(run(...a).out, /Usage: relkit/);
+  assert.match(run('--version').out.trim(), /^\d+\.\d+\.\d+$/);
+  const bad = run('--nope');
+  assert.equal(bad.code, 1);
+  assert.match(bad.out, /Run relkit --help/);
+  assert.doesNotMatch(bad.out, /ERR_PARSE_ARGS|at /);
+});
