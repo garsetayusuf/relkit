@@ -22,7 +22,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          registry-url: https://registry.npmjs.org
       # Trusted publishing needs npm 11.5.1 or newer.
       - run: npm install -g npm@latest
       - run: npm ci
@@ -30,4 +29,4 @@ jobs:
       - run: npm test
       - name: Publish with provenance
         if: ${{ github.event_name == 'release' || inputs.dry_run == false }}
-        run: npm publish --provenance --access public --ignore-scripts
+        run: npm publish --provenance --access public --ignore-scripts --loglevel verbose
