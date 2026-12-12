@@ -21,3 +21,11 @@ export function readCommits(cwd: string, from: string | null, to = 'HEAD'): RawC
     return { subject: subject.trim(), body: body.trim() };
   });
 }
+
+/** Newest commit whose diff added `version` to `file`; the natural start when a repo has no tags. */
+export function lastVersionCommit(cwd: string, file: string, version: string): string | null {
+  try {
+    const out = git(cwd, ['log', '--format=%H', '-n1', '-G', `"?version"?[[:space:]]*[:=][[:space:]]*"?${version.replace(/\./g, '\\.')}`, '--', file]).trim();
+    return out || null;
+  } catch { return null; }
+}

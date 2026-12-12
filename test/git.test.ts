@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { readCommits, latestTag, isGitRepo, currentVersion, detectVersionFiles } from '../src/index.ts';
+import { lastVersionCommit, readCommits, latestTag, isGitRepo, currentVersion, detectVersionFiles } from '../src/index.ts';
 
 const sh = (cwd: string, ...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd });
 
@@ -42,4 +42,15 @@ test('versionFile choice selects among several files', () => {
   writeFileSync(join(d, 'composer.json'), '{"version":"1.5.0"}');
   assert.equal(currentVersion(d)?.version, '2.0.0');
   assert.equal(currentVersion(d, undefined, 'composer.json')?.version, '1.5.0');
+});
+
+test('no tags: range starts at the commit that set the file version', () => {
+  const d = repo();
+  sh(d, 'commit', '--allow-empty', '-m', 'feat: ancient');
+  writeFileSync(join(d, 'package.json'), '{\n  "version": "1.2.0"\n}');
+  sh(d, 'add', '.'); sh(d, 'commit', '-m', 'release: 1.2.0');
+  sh(d, 'commit', '--allow-empty', '-m', 'fix: recent');
+  const from = lastVersionCommit(d, 'package.json', '1.2.0');
+  assert.ok(from);
+  assert.deepEqual(readCommits(d, from).map((c) => c.subject), ['fix: recent']);
 });

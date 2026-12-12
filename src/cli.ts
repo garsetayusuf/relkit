@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { parseCommit, classifyCommits } from './commits.ts';
 import { suggestBump } from './version.ts';
 import { renderNotes } from './notes.ts';
-import { isGitRepo, latestTag, readCommits } from './git.ts';
+import { isGitRepo, latestTag, readCommits, lastVersionCommit } from './git.ts';
 import { currentVersion, detectVersionFiles, readRc, writeRc } from './detect.ts';
 import { loadConfig, saveConfig } from './config.ts';
 import { createReleaseAgent } from './agent.ts';
@@ -42,7 +42,8 @@ async function draft() {
   const { config } = loadConfig(cwd, { ...(f.out && { RELKIT_OUTPUT: f.out }), ...(f.model && { RELKIT_MODEL: f.model }) });
   const cur = currentVersion(cwd, f.current, await pickVersionFile(config.RELKIT_VERSION_FILE));
   if (!cur) throw new Error('No tags found. Add --current 0.0.0, or create a first tag.');
-  const from = f.from ?? latestTag(cwd);
+  const fileSource = cur.source.includes('.') && !cur.source.startsWith('tag') && cur.source !== '--current' ? cur.source : null;
+  const from = f.from ?? latestTag(cwd) ?? (fileSource ? lastVersionCommit(cwd, fileSource, cur.version) : null);
   const raw = readCommits(cwd, from, f.to);
   if (!raw.length) throw new Error(`No commits since ${from ?? 'the start'}. Commit something, or check --from.`);
   const groups = classifyCommits(raw.map((c) => parseCommit(c.subject, c.body)));
