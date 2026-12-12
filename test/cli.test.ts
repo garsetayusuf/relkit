@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -20,4 +20,14 @@ test('dotenv and remote parsing', () => {
   assert.deepEqual(parseDotenv('RELKIT_API_KEY="abc"\n# x\nA=1'), { RELKIT_API_KEY: 'abc', A: '1' });
   assert.equal(repoFromRemote('https://github.com/garsetayusuf/relkit.git'), 'garsetayusuf/relkit');
   assert.equal(repoFromRemote('git@github.com:a/b.git'), 'a/b');
+});
+
+test('init reads every piped answer and saves them', () => {
+  const cfg = mkdtempSync(join(tmpdir(), 'relkit-cfg-'));
+  const out = execFileSync('node', ['--experimental-strip-types', cli, 'init'], {
+    encoding: 'utf8', input: 'key-1\nopenai\nmongodb://x\n\n', env: { ...process.env, XDG_CONFIG_HOME: cfg },
+  });
+  assert.match(out, /Saved to/);
+  const saved = JSON.parse(readFileSync(join(cfg, 'relkit', 'config.json'), 'utf8'));
+  assert.deepEqual(saved, { RELKIT_API_KEY: 'key-1', RELKIT_PROVIDER: 'openai', RELKIT_DB_URI: 'mongodb://x' });
 });

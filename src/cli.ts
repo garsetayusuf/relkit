@@ -61,11 +61,16 @@ async function draft() {
 
 async function main() {
   if (cmd === 'init') {
+    // One reader for every question: a reader per question drops lines that arrive before the next prompt.
+    const rl = createInterface({ input: process.stdin });
+    const lines = rl[Symbol.asyncIterator]();
+    const next = async (q: string) => { process.stdout.write(`${q}: `); const r = await lines.next(); return r.done ? '' : String(r.value).trim(); };
     const v: Record<string, string> = {};
     for (const [k, q] of [['RELKIT_API_KEY', 'AI API key'], ['RELKIT_PROVIDER', 'Provider (anthropic/openai/google)'], ['RELKIT_DB_URI', 'MongoDB URI'], ['RELKIT_GITHUB_TOKEN', 'GitHub token (optional)']]) {
-      const a = await ask(`${q}: `); if (a) v[k] = a;
+      const a = await next(q); if (a) v[k] = a;
     }
-    console.log(`Saved to ${saveConfig(v)}`); return;
+    rl.close();
+    console.log(`\nSaved to ${saveConfig(v)}`); return;
   }
   if (cmd === 'doctor') {
     const { config, sources } = loadConfig(cwd);
