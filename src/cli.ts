@@ -80,7 +80,7 @@ async function pickVersionFile(configured?: string): Promise<string | undefined>
 async function draft() {
   if (!isGitRepo(cwd)) throw new Error('Not a git repository. cd into the project.');
   const { config } = loadConfig(cwd, { ...(f.out && { RELKIT_OUTPUT: f.out }), ...(f.model && { RELKIT_MODEL: f.model }) });
-  if (!f.from && !latestTag(cwd)) fetchTags(cwd);
+  if (!f.from) fetchTags(cwd);
   const cur = currentVersion(cwd, f.current, await pickVersionFile(config.RELKIT_VERSION_FILE));
   if (!cur) throw new Error('No tags found. Add --current 0.0.0, or create a first tag.');
   const fileSource = cur.source.includes('.') && !cur.source.startsWith('tag') && cur.source !== '--current' ? cur.source : null;
