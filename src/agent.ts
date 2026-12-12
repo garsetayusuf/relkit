@@ -81,14 +81,19 @@ export function createReleaseAgent(o: AgentOptions) {
     loop: new AgiLoop(), tools: createReleaseTools(o),
     identity: { name: 'relkit', gender: 'Neutral', role: 'Release notes assistant' },
   });
-  const actor = Actor.fromClaims({ userId: 'relkit-local' });
+  const actor = Actor.fromClaims({ userId: '6a65726b6974000000000001' }).withProfile({ firstName: 'relkit', role: 'user' });
   let chatId: string | undefined;
   return {
     async ask(message: string) {
-      const options = { modelProvider: o.config.RELKIT_PROVIDER, ...(o.config.RELKIT_MODEL && { modelName: o.config.RELKIT_MODEL }) };
+      const { RELKIT_PROVIDER: provider, RELKIT_MODEL: model } = o.config;
+      if (!model && provider !== 'anthropic') throw new Error(`Set RELKIT_MODEL: there is no default model for ${provider}.`);
+      const options = model ? { modelProvider: provider, modelName: model } : {};
       const r = await agent.run({ input: { message, chatId }, options: options as never, actor });
       chatId = (r.data as { _id?: unknown } | undefined)?._id?.toString() ?? chatId;
-      if (r.error) throw new Error(r.error);
+      if (r.error) {
+        const last = (r.data?.state as { lastError?: { code?: string; message?: string } } | undefined)?.lastError;
+        throw new Error(last?.message ? `${last.code ?? 'ERROR'}: ${last.message}` : String(r.error));
+      }
       return { text: String(r.data?.lastAnswer ?? ''), status: String(r.data?.state?.status ?? 'idle') };
     },
   };
