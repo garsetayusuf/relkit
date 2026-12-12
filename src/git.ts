@@ -29,3 +29,8 @@ export function lastVersionCommit(cwd: string, file: string, version: string): s
     return out || null;
   } catch { return null; }
 }
+
+/** Best effort: a release made on GitHub leaves a tag the local clone has not seen yet. */
+export function fetchTags(cwd: string): void {
+  try { execFileSync('git', ['fetch', '--tags', '--quiet', 'origin'], { cwd, stdio: 'ignore', timeout: 10_000 }); } catch { /* offline or no origin */ }
+}

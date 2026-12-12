@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { parseCommit, classifyCommits } from './commits.ts';
 import { suggestBump } from './version.ts';
 import { renderNotes } from './notes.ts';
-import { isGitRepo, latestTag, readCommits, lastVersionCommit } from './git.ts';
+import { isGitRepo, latestTag, readCommits, lastVersionCommit, fetchTags } from './git.ts';
 import { currentVersion, detectVersionFiles, readRc, writeRc } from './detect.ts';
 import { loadConfig, saveConfig } from './config.ts';
 import { createReleaseAgent } from './agent.ts';
@@ -40,6 +40,7 @@ async function pickVersionFile(configured?: string): Promise<string | undefined>
 async function draft() {
   if (!isGitRepo(cwd)) throw new Error('Not a git repository. cd into the project.');
   const { config } = loadConfig(cwd, { ...(f.out && { RELKIT_OUTPUT: f.out }), ...(f.model && { RELKIT_MODEL: f.model }) });
+  if (!f.from && !latestTag(cwd)) fetchTags(cwd);
   const cur = currentVersion(cwd, f.current, await pickVersionFile(config.RELKIT_VERSION_FILE));
   if (!cur) throw new Error('No tags found. Add --current 0.0.0, or create a first tag.');
   const fileSource = cur.source.includes('.') && !cur.source.startsWith('tag') && cur.source !== '--current' ? cur.source : null;

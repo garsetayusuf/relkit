@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { lastVersionCommit, readCommits, latestTag, isGitRepo, currentVersion, detectVersionFiles } from '../src/index.ts';
+import { fetchTags, lastVersionCommit, readCommits, latestTag, isGitRepo, currentVersion, detectVersionFiles } from '../src/index.ts';
 
 const sh = (cwd: string, ...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd });
 
@@ -53,4 +53,14 @@ test('no tags: range starts at the commit that set the file version', () => {
   const from = lastVersionCommit(d, 'package.json', '1.2.0');
   assert.ok(from);
   assert.deepEqual(readCommits(d, from).map((c) => c.subject), ['fix: recent']);
+});
+
+test('fetchTags brings in a tag that only exists on the remote', () => {
+  const remote = repo();
+  sh(remote, 'commit', '--allow-empty', '-m', 'feat: a'); sh(remote, 'tag', 'v1.0.0');
+  const local = mkdtempSync(join(tmpdir(), 'relkit-clone-'));
+  execFileSync('git', ['clone', '-q', '--no-tags', remote, local]);
+  assert.equal(latestTag(local), null);
+  fetchTags(local);
+  assert.equal(latestTag(local), 'v1.0.0');
 });
