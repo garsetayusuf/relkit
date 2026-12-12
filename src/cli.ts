@@ -93,7 +93,7 @@ async function draft() {
   const bump = suggestBump(cur.version, groups);
   let highlights: string | undefined;
   if (f.ai) {
-    if (!config.RELKIT_API_KEY || !config.RELKIT_DB_URI) throw new Error('--ai needs RELKIT_API_KEY and RELKIT_DB_URI. Run relkit init.');
+    if (!config.RELKIT_API_KEY || !config.RELKIT_DB_URI) throw new Error('--ai needs RELKIT_API_KEY and RELKIT_DB_URI. Run relkit config.');
     const agent = createReleaseAgent({ config, getCommits: () => raw, publish: () => '' });
     const list = raw.map((c) => `- ${c.subject}`).join('\n');
     highlights = (await agent.ask(`Write a 2-3 sentence highlights paragraph for release ${bump.to} from these commits. Reply with only the paragraph, no tools.\n${list}`)).text.trim();
@@ -162,8 +162,8 @@ async function main() {
     if (!question) throw new Error('Usage: relkit ask "<question>"');
     if (!isGitRepo(cwd)) throw new Error('Not a git repository. cd into the project.');
     const { config } = loadConfig(cwd, { ...(f.model && { RELKIT_MODEL: f.model }) });
-    if (!config.RELKIT_API_KEY) throw new Error('RELKIT_API_KEY is not set. Run relkit init.');
-    if (!config.RELKIT_DB_URI) throw new Error('RELKIT_DB_URI is not set. Run relkit init.');
+    if (!config.RELKIT_API_KEY) throw new Error('RELKIT_API_KEY is not set. Run relkit config.');
+    if (!config.RELKIT_DB_URI) throw new Error('RELKIT_DB_URI is not set. Run relkit config.');
     const cur = currentVersion(cwd, f.current, config.RELKIT_VERSION_FILE);
     const agent = createReleaseAgent({
       config,

@@ -1,0 +1,33 @@
+name: Publish to npm
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build and test only, publish nothing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write # lets npm sign the build and attach provenance
+
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or newer.
+      - run: npm install -g npm@latest
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: Publish with provenance
+        if: ${{ github.event_name == 'release' || inputs.dry_run == false }}
+        run: npm publish --provenance --access public --ignore-scripts
