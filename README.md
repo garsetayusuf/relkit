@@ -84,6 +84,8 @@ relkit is a thin layer around an [openloops](https://github.com/jbarcosdev/openl
 | `draft_release_notes` | no | Builds the markdown, plus the optional Highlights paragraph |
 | `publish_release_notes` | **yes** | Writes the file or creates the GitHub release |
 
+The current version comes from, in order: `--current` if given, the latest git tag, then the version field in a manifest file. Without tags, the range starts at the commit that last changed that version field (`git log -G`), so the first release on an untagged repository still produces sane notes.
+
 ## 💻 Commands
 
 | Command | What it does |
@@ -227,6 +229,7 @@ Each row shows where its value comes from, and warns when a shell variable or `.
 | `RELKIT_API_KEY` | `--ai`, `ask` | none |
 | `RELKIT_PROVIDER` | `--ai`, `ask` | `anthropic` (or `openai`, `google`) |
 | `RELKIT_MODEL` | non-Anthropic providers | the provider's default for Anthropic |
+| `RELKIT_BASE_URL` | reserved — accepted and stored, not yet used to override the provider endpoint | none |
 | `RELKIT_DB_URI` | `--ai`, `ask` | none (a MongoDB connection string) |
 | `RELKIT_DB_NAME` | | `relkit` |
 | `RELKIT_GITHUB_TOKEN` | `--github` | none |
@@ -244,7 +247,7 @@ openloops saves every chat and tool call in MongoDB. Pick one, you only need the
 - **Docker:** `docker run -d --name relkit-db -p 27017:27017 mongo:7`, then use `mongodb://localhost:27017`.
 - **Installed locally:** MongoDB Community Server, then `mongodb://localhost:27017`.
 
-`RELKIT_BASE_URL` is accepted but not applied yet, because openloops documents no custom endpoint setting.
+`RELKIT_BASE_URL` is reserved — accepted and stored, not yet used to override the provider endpoint, because openloops documents no custom endpoint setting.
 
 </details>
 
@@ -263,6 +266,12 @@ const markdown = renderNotes({ version: next.to, groups });
 ```
 
 `createReleaseAgent(options)` gives you the whole agent and needs a key and MongoDB.
+
+## What it deliberately does not do
+
+- **It does not edit your version files.** Detection is read-only; bumping `package.json` stays your build's job.
+- **No monorepo support.** One project per invocation.
+- **No git writes.** No commit, no tag, no push — it drafts, you release.
 
 ## ❓ FAQ
 
@@ -299,7 +308,7 @@ Not yet. It handles one project at a time.
 ```bash
 git clone https://github.com/garsetayusuf/relkit.git && cd relkit
 npm install
-npm test        # 16 tests, no network or keys needed
+npm test        # 26 tests, no network or keys needed
 npm run build
 ```
 
